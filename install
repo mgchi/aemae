@@ -1,0 +1,81 @@
+#!/bin/sh
+set -eu
+umask 077
+
+setup_source=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+setup_home=$HOME
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --home)
+            if [ "$#" -lt 2 ] || [ -z "$2" ]; then
+                echo 'Missing value for --home' >&2
+                exit 2
+            fi
+            setup_home=$2
+            shift 2
+            ;;
+        --help|-h)
+            echo 'Usage: ./install [--home PATH]'
+            echo 'Installs aemae, or updates it. --home puts it in another home folder, to try it out.'
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: $1" >&2
+            exit 2
+            ;;
+    esac
+done
+
+setup_uv=$(command -v uv || true)
+if [ -z "$setup_uv" ]; then
+    for setup_candidate in /opt/homebrew/bin/uv /usr/local/bin/uv "$HOME/.local/bin/uv" "$HOME/.cargo/bin/uv"; do
+        if [ -x "$setup_candidate" ]; then
+            setup_uv=$setup_candidate
+            break
+        fi
+    done
+fi
+if [ -z "$setup_uv" ]; then
+    echo 'aemae needs uv, which brings Python. Install it (brew install uv, or see https://docs.astral.sh/uv), then run ./install again.' >&2
+    exit 1
+fi
+
+mkdir -p -- "$setup_home"
+setup_home=$(CDPATH= cd -- "$setup_home" && pwd -P)
+setup_runtime=$setup_home/.local/share/aemae
+for setup_path in "$setup_home/.local" "$setup_home/.local/share" "$setup_runtime" "$setup_runtime/.venv"; do
+    if [ -L "$setup_path" ]; then
+        echo "aemae cannot be installed through a link: $setup_path" >&2
+        exit 1
+    fi
+done
+# The installer removes from the folder of the program what is no part of it, and that would be most of a clone.
+case $setup_source/ in
+    "$setup_runtime"/*)
+        echo "aemae puts its program in $setup_runtime, so the clone cannot be there. Move the clone to another folder, then run ./install in it." >&2
+        exit 1
+        ;;
+esac
+# Glow Up is the earlier name of aemae. With both in place, every session would get its text twice.
+if [ -e "$setup_home/.local/share/agent-context" ]; then
+    echo "Glow Up, the earlier name of aemae, is installed here. Remove it, then run ./install again: '$setup_home/.local/bin/glow-up' uninstall --apply" >&2
+    echo 'If it has no such command, see "Coming from Glow Up" in docs/install.md.' >&2
+    exit 1
+fi
+mkdir -p -- "$setup_runtime"
+setup_python=$setup_runtime/.venv/bin/python
+# A Python that was upgraded or removed leaves an environment that no longer starts, so a broken one is made again.
+if ! "$setup_python" -E -s -S -c 'import sqlite3, sys; sys.exit(sys.version_info < (3, 14))' 2> /dev/null; then
+    "$setup_uv" --quiet venv --clear --python 3.14 "$setup_runtime/.venv"
+fi
+# Its settings come along. Its notes and saved lines are in the context folder, which keeps its place.
+if [ -d "$setup_home/.config/agent-context" ]; then
+    if [ -e "$setup_home/.config/aemae" ]; then
+        echo "The settings of Glow Up stay in $setup_home/.config/agent-context, because aemae has its own. Delete that folder when you no longer want it."
+    else
+        mv -- "$setup_home/.config/agent-context" "$setup_home/.config/aemae"
+        echo "The settings of Glow Up are in $setup_home/.config/aemae now."
+    fi
+fi
+"$setup_python" -E -s -S "$setup_source/runtime/install_local.py" --home "$setup_home"

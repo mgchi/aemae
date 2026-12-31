@@ -1,0 +1,100 @@
+#!/bin/sh
+# Installs into a temporary home, runs every test with that Python, installs again and uninstalls.
+set -eu
+umask 077
+
+check_source=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
+check_directory=$(mktemp -d "${TMPDIR:-/tmp}/aemae-check.XXXXXX")
+trap 'rm -rf -- "$check_directory"' 0
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+check_home=$check_directory/home
+check_runtime=$check_home/.local/share/aemae
+check_python=$check_runtime/.venv/bin/python
+check_log=$check_directory/log
+
+# A commit shows its address to everyone for good, so one made on a computer carries a GitHub no-reply address.
+# GitHub makes the commits of its website itself, with the address their author chose there.
+# Neither message names the address: the log of this check is public too.
+# A copy that lies inside another repository has no commits of its own to look at.
+if check_inside=$(git -C "$check_source" rev-parse --show-prefix 2> /dev/null) && [ -z "$check_inside" ]; then
+    case $(git -C "$check_source" config user.email || true) in
+        ''|*@users.noreply.github.com) ;;
+        *)
+            echo 'This clone would commit with an address that is no GitHub no-reply address. See "Your address" in CONTRIBUTING.md.'
+            exit 1
+            ;;
+    esac
+    # Whoever runs this may have Git show signatures, which would come between the lines.
+    check_commits=$(git -C "$check_source" -c log.showSignature=false log --format='%h %ae %ce' 2> /dev/null |
+        awk '$3 != "noreply@github.com" && ($2 !~ /@users\.noreply\.github\.com$/ || $3 !~ /@users\.noreply\.github\.com$/) { print $1 }' | head -5 | tr '\n' ' ')
+    if [ -n "$check_commits" ]; then
+        echo "These commits carry an address that is no GitHub no-reply address: $check_commits"
+        echo 'See "Your address" in CONTRIBUTING.md.'
+        exit 1
+    fi
+fi
+
+# No test may lean on the Git settings of whoever runs it. A new computer has none, not even a name.
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.useConfigOnly GIT_CONFIG_VALUE_0=true
+
+# Runs a command, and fails unless it succeeds and prints this.
+expect() {
+    check_wanted=$1
+    shift
+    if ! "$@" > "$check_log" 2>&1 || ! grep -Fq -- "$check_wanted" "$check_log"; then
+        cat "$check_log"
+        echo "Expected \"$check_wanted\" from: $*"
+        exit 1
+    fi
+}
+
+cd "$check_source"
+# A clone has the name of the folder that the program goes into. In that folder, the installer would remove most of it.
+mkdir -p "$check_runtime"
+cp install "$check_runtime/install"
+if "$check_runtime/install" --home "$check_home" > "$check_log" 2>&1 || ! grep -Fq 'Move the clone' "$check_log" || [ ! -f "$check_runtime/install" ]; then
+    cat "$check_log"
+    echo 'The installer went ahead from inside the folder of the program.'
+    exit 1
+fi
+rm -r "$check_runtime"
+
+# Glow Up is the earlier name. It has to go before aemae comes, and then its settings come along.
+mkdir -p "$check_home/.local/share/agent-context" "$check_home/.config/agent-context"
+printf '{"context_root": "%s/context", "capture_days": 3}\n' "$check_home" > "$check_home/.config/agent-context/settings.json"
+if ./install --home "$check_home" > "$check_log" 2>&1 || ! grep -Fq "glow-up' uninstall --apply" "$check_log"; then
+    cat "$check_log"
+    echo 'The installer went ahead beside Glow Up, or did not say how to remove it.'
+    exit 1
+fi
+rmdir "$check_home/.local/share/agent-context"
+expect 'is installed. Restart your agent sessions' ./install --home "$check_home"
+if [ -e "$check_home/.config/agent-context" ] || ! grep -Fq '"capture_days": 3' "$check_home/.config/aemae/settings.json"; then
+    echo 'The settings of Glow Up did not come along.'
+    exit 1
+fi
+"$check_python" scripts/unit-tests runtime evals
+expect 'Already installed. Nothing changed.' ./install --home "$check_home"
+
+# What a Python that was upgraded or removed leaves behind.
+rm -- "$check_python"
+ln -s /gone/python3 "$check_python"
+expect 'Already installed. Nothing changed.' ./install --home "$check_home"
+expect 'This folder is no project.' "$check_home/.local/bin/aemae" status --cwd "$check_home"
+
+expect 'aemae is removed' "$check_home/.local/bin/aemae" uninstall --apply
+for check_left in "$check_runtime" "$check_home/.local/bin/aemae"; do
+    if [ -e "$check_left" ]; then
+        echo "Uninstall left $check_left"
+        exit 1
+    fi
+done
+# The temporary folder has the name in its path too, so this looks for the command.
+if grep -rq 'bin/aemae' "$check_home/.claude" "$check_home/.codex"; then
+    echo 'Uninstall left a hook behind.'
+    exit 1
+fi
+echo 'Passed: install, tests, a second install, a broken Python repaired, and uninstall.'
