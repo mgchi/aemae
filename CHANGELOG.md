@@ -2,7 +2,7 @@
 
 Each release lists what changed for someone who uses aemae. `aemae --version` prints the release you have installed.
 
-## 0.5.0 (2026-12-30)
+## 0.5.0 (2026-12-31)
 
 The first release under the name aemae, said "eh-meh". The project was called Glow Up until 0.4.1, and it does what it did then. If you have Glow Up, read [Coming from Glow Up](https://github.com/mgchi/aemae/blob/main/docs/install.md#coming-from-glow-up).
 

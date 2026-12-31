@@ -90,6 +90,77 @@ Glow Up before 0.3.0 has no `uninstall`. Remove that one by hand: delete
 in `~/.local/bin`, and take the hooks that name `agent-context` out of
 `~/.claude/settings.json` and `~/.codex/hooks.json`.
 
+### Let your agent do it
+
+Or paste this into Claude Code or Codex. It takes the same steps, checks the
+result and looks for the old name in your own files:
+
+```text
+Move this computer from Glow Up to aemae. aemae is the new name of Glow Up:
+the same project in a new repository, https://github.com/mgchi/aemae. My
+settings, notes and saved lines have to come along.
+
+Before each step, look at what is already there. If I paste this a second
+time, go on from where the first run stopped.
+
+1. Look first and change nothing. Run `~/.local/bin/glow-up --version`, or
+   `~/.local/bin/agent-context --version` if the first is missing, and
+   `~/.local/bin/aemae --version`. See which of these folders exist:
+   `~/.local/share/agent-context`, `~/.config/agent-context`,
+   `~/.config/aemae`. If no command runs and none of the folders exists,
+   tell me that Glow Up is not installed here, and stop.
+
+2. Get aemae. Clone https://github.com/mgchi/aemae.git into `~/aemae`. If
+   that folder is a clone of aemae already, run `git pull` in it. If
+   something else is there, ask me where to put the clone.
+
+3. Remove Glow Up, unless nothing of it is left. Its parts are the folder
+   `~/.local/share/agent-context`, the commands `glow-up` and
+   `agent-context` in `~/.local/bin`, and the hooks that name
+   `agent-context` in `~/.claude/settings.json` and `~/.codex/hooks.json`.
+   Run `~/.local/bin/glow-up uninstall`, which lists what goes and what
+   stays, then `~/.local/bin/glow-up uninstall --apply`. If that command is
+   missing, does not run or has no `uninstall`, take out what is left by
+   hand, as "Coming from Glow Up" in `~/aemae/docs/install.md` says for
+   Glow Up before 0.3.0, and copy each file before you change it.
+   From here until I restart this session, a hook error that names
+   `agent-context` may follow each thing you do. That is expected: this
+   session still calls the hooks of Glow Up. Go on. If your commands are
+   refused because of it, stop and tell me to start a new session and paste
+   this text again.
+
+4. Install aemae: run `~/aemae/install`. It says that aemae is installed,
+   or that it is installed already. Keep what it prints: whatever it asks
+   me to do goes into your report. If it stops instead, show me what it
+   said and stop.
+
+5. Check. `~/.local/bin/aemae --version` prints 0.5.0 or later. Nothing
+   that step 3 names is left of Glow Up. My context folder is still there:
+   `~/context`, unless `context_root` in `~/.config/aemae/settings.json`
+   names another. `~/.local/bin/aemae status` runs and shows what I had
+   saved. If one of these is not so, tell me which and stop.
+   If `~/.config/agent-context` is still there, aemae had settings of its
+   own before, so those of Glow Up did not come along, and my projects with
+   them. Leave both folders as they are and tell me.
+
+6. Look for the old name in my own files, and change none of them yet.
+   Search for `glow-up` and `agent-context` in `~/.claude/CLAUDE.md`,
+   `~/.codex/AGENTS.md` and `~/.agents/AGENTS.md`, in the `CLAUDE.md` and
+   `AGENTS.md` of each project that `~/.local/bin/aemae project list` names,
+   and in `.git/hooks/pre-commit` of my context folder. Show me each line
+   with the change you propose. Only the name changes: `glow-up status`
+   becomes `aemae status`. A pre-commit hook that still runs `glow-up` stops
+   every commit there, so say so if you find one.
+
+Do not delete my Glow Up clone, my context folder, `~/.config/agent-context`
+or a backup file, and do not run `glow-up update`.
+
+End with a short report: what you did, what step 6 found, and what is left
+for me. That is what the installer asked of me, and besides: restart every
+agent session, open `/hooks` in Codex and approve the hooks of aemae, and say
+yes or no to the changes of step 6.
+```
+
 ## Another computer
 
 Install there, then copy `~/context` over a connection you trust, while no agent
