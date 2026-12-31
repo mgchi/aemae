@@ -14,27 +14,8 @@ check_runtime=$check_home/.local/share/aemae
 check_python=$check_runtime/.venv/bin/python
 check_log=$check_directory/log
 
-# A commit shows its address to everyone for good, so one made on a computer carries a GitHub no-reply address.
-# GitHub makes the commits of its website itself, with the address their author chose there.
-# Neither message names the address: the log of this check is public too.
-# A copy that lies inside another repository has no commits of its own to look at.
-if check_inside=$(git -C "$check_source" rev-parse --show-prefix 2> /dev/null) && [ -z "$check_inside" ]; then
-    case $(git -C "$check_source" config user.email || true) in
-        ''|*@users.noreply.github.com) ;;
-        *)
-            echo 'This clone would commit with an address that is no GitHub no-reply address. See "Your address" in CONTRIBUTING.md.'
-            exit 1
-            ;;
-    esac
-    # Whoever runs this may have Git show signatures, which would come between the lines.
-    check_commits=$(git -C "$check_source" -c log.showSignature=false log --format='%h %ae %ce' 2> /dev/null |
-        awk '$3 != "noreply@github.com" && ($2 !~ /@users\.noreply\.github\.com$/ || $3 !~ /@users\.noreply\.github\.com$/) { print $1 }' | head -5 | tr '\n' ' ')
-    if [ -n "$check_commits" ]; then
-        echo "These commits carry an address that is no GitHub no-reply address: $check_commits"
-        echo 'See "Your address" in CONTRIBUTING.md.'
-        exit 1
-    fi
-fi
+# A commit shows its address to everyone for good, so the first look is at the commits that are not published yet.
+"$check_source/scripts/check-addresses" "$check_source"
 
 # No test may lean on the Git settings of whoever runs it. A new computer has none, not even a name.
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null

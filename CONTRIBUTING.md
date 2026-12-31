@@ -29,7 +29,7 @@ uninstalls. It leaves your own setup alone, and no test makes a paid call or
 reads your data. To run one test file, use
 `scripts/unit-tests runtime/test_guard.py`.
 
-It looks at [your address](#your-address) first.
+It first looks at [the address of your commits](#your-address).
 
 ```sh
 ./scripts/check-updates
@@ -42,15 +42,22 @@ CI runs both on every pull request.
 ## Your address
 
 A commit shows the email address of whoever made it, to everyone and for good.
-So a commit made on a computer carries a GitHub no-reply address here, and
-`./scripts/check` fails on any other. GitHub shows yours under Settings, Emails,
-once you keep your address private there. Set it for this clone alone:
+Commit with the address you want people to see. To keep yours private, use the
+no-reply address that GitHub gives you: it is under Settings, Emails, once you
+keep your address private there. Set it for this clone alone:
 
 ```sh
 git config user.email 12345678+your-login@users.noreply.github.com
 ```
 
 `git commit --amend --reset-author --no-edit` puts it on the commit you just made.
+
+`./scripts/check` holds you to a no-reply address once you have made a commit
+here with one. It then fails if a commit under your name carries any other
+address and has not reached the `main` branch of a remote yet, or if this clone
+is about to make such a commit. It knows you by the name on your commits and by
+the name of your GitHub account. A commit that GitHub makes itself, such as a
+merge on its website, does not count.
 
 ## Where things are
 

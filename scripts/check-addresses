@@ -1,0 +1,60 @@
+#!/bin/sh
+# Fails when a commit that is not published yet, or the next one, would show an address that its author keeps private.
+#
+# A commit shows its address to everyone for good. Whoever has committed here with a GitHub no-reply address keeps another one
+# private, so a commit under the same name with any other address is a slip. It is caught here, before it is pushed.
+# Everyone else commits with the address they choose. No message names an address: the log of this check is public too.
+set -eu
+
+check_source=$(CDPATH= cd -- "${1:-$(dirname -- "$0")/..}" && pwd -P)
+# A copy that lies inside another repository, or in none, has no commits of its own.
+check_inside=$(git -C "$check_source" rev-parse --show-prefix 2> /dev/null) || exit 0
+[ -z "$check_inside" ] || exit 0
+check_tab=$(printf '\t')
+
+# Whoever runs this may have Git show signatures. That takes long, and its lines come between these.
+check_commits() {
+    git -C "$check_source" -c log.showSignature=false log --format='%h%x09%an%x09%ae%x09%cn%x09%ce' "$@" 2> /dev/null || true
+}
+# Who the next commit would be by. Git knows it from its settings or from the environment, or has none to give.
+check_next() {
+    git -C "$check_source" var "$1" 2> /dev/null | sed -E "s/^(.*) <([^>]*)> [0-9]+ [-+][0-9]+\$/next$check_tab\\1$check_tab\\2/" || true
+}
+# First every commit, to learn who has a no-reply address. Then the commit that would come next, and the commits that no main
+# branch of a remote has yet. What such a branch has stays as it is: one slip there would fail everyone from then on.
+check_slips=$({
+    check_commits HEAD
+    printf 'next\n'
+    check_next GIT_AUTHOR_IDENT
+    check_next GIT_COMMITTER_IDENT
+    check_commits HEAD --not '--remotes=*/main'
+} | awk -F'\t' '
+    function hidden(address) { return address ~ /@users\.noreply\.github\.com$/ }
+    # The address holds the name of the account, and a commit can go by that name as well.
+    function learn(name, address,    account) {
+        if (!hidden(address)) return
+        account = address
+        sub(/@.*/, "", account)
+        sub(/^[0-9]+\+/, "", account)
+        private[tolower(name)] = private[tolower(account)] = 1
+    }
+    function slip(name, address) { return address != "" && !hidden(address) && private[tolower(name)] }
+    $1 == "next" { later = 1 }
+    # GitHub made this commit itself, such as a merge on its website, with the address that its author has there.
+    $5 == "noreply@github.com" { next }
+    # Only who made a commit counts. A commit that began on the website keeps the author GitHub gave it when it is rebased.
+    !later { learn($4, $5); next }
+    (slip($2, $3) || slip($4, $5)) && !seen[$1]++ { print $1 }' | head -5 | tr '\n' ' ')
+case $check_slips in
+    '') ;;
+    next*)
+        echo 'Commits under your name here carry a GitHub no-reply address, and this clone would commit with another one.'
+        echo 'See "Your address" in CONTRIBUTING.md.'
+        exit 1
+        ;;
+    *)
+        echo "These commits carry another address than the GitHub no-reply address that others under the same name carry: $check_slips"
+        echo 'See "Your address" in CONTRIBUTING.md.'
+        exit 1
+        ;;
+esac
